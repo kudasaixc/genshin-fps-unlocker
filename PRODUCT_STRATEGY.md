@@ -1,105 +1,105 @@
-# Produit : Genshin FPS Tray
+# Product strategy: Genshin FPS Tray
 
-## Promesse
+## Promise
 
-Un utilitaire C++ natif, léger et transparent qui lance Genshin dans le bon ordre, déverrouille sa fréquence d'images, mesure le résultat réellement obtenu et explique clairement tout échec.
+A lightweight and transparent native C++ utility that launches Genshin in the correct order, unlocks its frame rate, measures the actual result, and clearly explains failures.
 
-## User story principale
+## Primary user story
 
-> En tant que joueur PC équipé d'un écran à haute fréquence, je veux lancer Genshin depuis un seul endroit avec un profil adapté à mon écran, afin d'obtenir une animation fluide sans devoir comprendre les adresses mémoire, les arguments Unity ou l'ordre de lancement.
+> As a PC player with a high-refresh-rate display, I want to launch Genshin from one place with a profile suited to my monitor so I can get smooth animation without understanding memory addresses, Unity arguments, or launch order.
 
-Parcours cible :
+Target journey:
 
-1. Premier lancement : l'installation HoYoPlay est détectée automatiquement.
-2. L'utilisateur choisit un profil (`Équilibré`, `Écran`, `Performance` ou personnalisé).
-3. Un bouton ou le tray lance le jeu et acquiert le handle avant sa protection.
-4. L'overlay confirme `FPS réels`, `limite`, `frametime` et état du déverrouillage.
-5. Au prochain lancement, tout est automatique.
+1. On first launch, the HoYoPlay installation is detected automatically.
+2. The user selects a balanced, display-matched, performance, or custom profile.
+3. The tray launches the game and acquires its process handle before protection initializes.
+4. The overlay confirms actual FPS, the selected limit, frame time, and unlock status.
+5. Future launches can run automatically.
 
-## Parité avec 34736384/genshin-fps-unlock
+## Feature parity with 34736384/genshin-fps-unlock
 
-### Déjà présent
+### Core functionality
 
-- déverrouillage FPS dynamique ;
-- tray et persistance des réglages ;
-- limites jusqu'à 480 FPS ;
-- détection du jeu global/CN dans le registre HoYoPlay ;
-- lancement du jeu depuis le tray dans le bon ordre ;
-- lancement automatique ;
-- fermeture automatique avec le jeu ;
-- économie d'énergie à 10 FPS hors focus ;
-- priorité normale, supérieure à la normale ou haute ;
-- overlay FPS ;
-- mode limite calée sur la fréquence de l'écran.
+- dynamic FPS unlocking;
+- tray controls and persistent settings;
+- limits up to 480 FPS;
+- Global and CN client detection through HoYoPlay registry data;
+- correct-order game launch from the tray;
+- automatic game launch and shutdown behavior;
+- optional 10 FPS background power-saving limit;
+- normal, above-normal, or high process priority;
+- FPS overlay;
+- display-refresh-rate-based limiting.
 
-### Parité réalisée dans la v2
+### Extended in version 2
 
-- valeur FPS personnalisée par saisie ;
-- sélection ou remplacement manuel du chemin du jeu ;
-- lancement fenêtré sans bordure, plein écran borderless ou exclusif ;
-- résolution personnalisée et sélection du moniteur ;
-- HDR Windows pour l'entrée registre du jeu ;
-- arguments de lancement supplémentaires ;
-- démarrage automatique avec Windows ;
-- panneau de réglages et provenance de la build ;
-- profils écran VRR, raccourcis globaux et overlay configurable ;
-- FPS, 1% low, frametime et diagnostic local exportable ;
-- packaging reproductible avec SHA-256.
+- custom FPS input;
+- automatic detection and manual selection of the game path;
+- windowed, borderless fullscreen, and exclusive launch modes;
+- custom resolution and monitor selection;
+- Windows HDR support for the game's registry entry;
+- additional launch arguments;
+- automatic startup with Windows;
+- native settings panel and visible build provenance;
+- smart VRR profiles, global shortcuts, and configurable overlay;
+- FPS, 1% low, frame time, and local diagnostic export;
+- reproducible packaging with SHA-256 checksums;
+- persistent French/English interface switch.
 
-### Fonctions volontairement isolées ou dépendantes d'une infrastructure
+### Infrastructure-dependent features
 
-- vérification de mise à jour : à connecter quand le dépôt et son canal de release seront définis ;
-- signature Authenticode : nécessite un certificat de signature de code ;
-- UI mobile et chargement de DLL tierces : à maintenir dans un module avancé séparé, désactivé par défaut.
+- update checks once a stable release channel is established;
+- Authenticode signing when a code-signing certificate is available;
+- advanced third-party modules kept isolated and disabled by default.
 
-## Différenciation
+## Differentiation
 
-### 1. Prouver que cela fonctionne
+### 1. Prove that it works
 
-- état `En attente / Handle acquis / Signature validée / Actif` ;
-- compteur FPS ETW intégré ;
-- FPS moyen, 1% low et graphe de frametime sur 30 secondes ;
-- diagnostic exportable ne contenant aucune donnée de compte ;
-- après une mise à jour, aucune écriture tant que la signature et la page mémoire ne sont pas validées.
+- explicit `Waiting / Handle acquired / Signature validated / Active` states;
+- integrated ETW presentation counter;
+- average FPS, 1% low, and frame-time measurements;
+- diagnostic exports containing no account data;
+- no memory write after an update unless the signature and memory page pass validation.
 
-### 2. Profils intelligents par écran
+### 2. Display-aware profiles
 
-- détection de la fréquence exacte et du VRR ;
-- profils automatiques 60/120/144/165/240/360/480 Hz ;
-- limite VRR recommandée configurable sous la fréquence maximale ;
-- profil différent par moniteur et par alimentation secteur/batterie.
+- exact refresh-rate and VRR detection;
+- automatic profiles for 60, 120, 144, 165, 240, 360, and 480 Hz displays;
+- configurable VRR-safe limit below the maximum refresh rate;
+- future per-monitor and power-source profiles.
 
-### 3. Fluidité plutôt que chiffre maximal
+### 3. Smoothness over headline numbers
 
-- alerte lorsque les FPS sont élevés mais le frametime instable ;
-- comparaison A/B 60 FPS contre le profil choisi ;
-- détection CPU/GPU-bound à partir des compteurs disponibles ;
-- recommandation de cap stable au lieu de proposer systématiquement 480 FPS.
+- warn when FPS is high but frame pacing is unstable;
+- compare the selected profile against a 60 FPS baseline;
+- expose useful CPU/GPU bottleneck indicators where available;
+- recommend a stable cap instead of defaulting to 480 FPS.
 
-### 4. Confiance
+### 4. Trust
 
-- build reproductible et hash SHA-256 affiché ;
-- exécutable signé lorsque la distribution commence ;
-- page locale expliquant précisément les appels sensibles (`OpenProcess`, `ReadProcessMemory`, `WriteProcessMemory`) ;
-- aucun téléchargement ou mise à jour silencieux ;
-- pas de télémétrie par défaut ;
-- mode avancé dangereux désactivé par défaut.
+- reproducible builds and published SHA-256 hashes;
+- code signing when distribution credentials become available;
+- clear documentation of sensitive calls such as `OpenProcess`, `ReadProcessMemory`, and `WriteProcessMemory`;
+- no silent downloads or updates;
+- no telemetry by default;
+- dangerous advanced behavior disabled by default.
 
-### 5. Expérience
+### 5. Experience
 
-- interface française/anglaise moderne mais optionnelle : le tray reste suffisant ;
-- raccourcis pour changer de profil en jeu ;
-- overlay personnalisable : coin, taille, opacité, couleur et métriques ;
-- import/export des profils ;
-- notification unique et actionnable, jamais de spam.
+- optional French/English native interface while keeping the tray sufficient on its own;
+- in-game shortcuts for switching profiles;
+- configurable overlay position, opacity, color, and metrics;
+- future profile import/export;
+- one actionable notification instead of repeated alerts.
 
-## Ordre de réalisation
+## Delivery order
 
-1. Terminer la parité de lancement et l'écran de réglages.
-2. Ajouter le graphe de frametime, les 1% low et les profils écran.
-3. Construire le diagnostic de compatibilité et les builds reproductibles.
-4. Ajouter les fonctions avancées isolées seulement après stabilisation du cœur.
+1. Complete reliable launch behavior and the settings experience.
+2. Improve frame-time visualization and display-aware profiles.
+3. Expand compatibility diagnostics and reproducible releases.
+4. Add isolated advanced features only after the core is stable.
 
-## Positionnement
+## Positioning
 
-Le projet de référence est un « FPS unlocker ». Celui-ci doit devenir un **gestionnaire de fluidité pour Genshin** : il ne se contente pas d'écrire une valeur, il lance correctement, mesure, explique et recommande.
+The project should evolve from a simple FPS unlocker into a **Genshin smoothness manager**: it launches correctly, measures results, explains failures, and recommends stable settings instead of merely writing a number.

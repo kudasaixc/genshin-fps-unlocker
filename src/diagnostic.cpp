@@ -44,9 +44,9 @@ std::optional<DWORD> FindProcessNamed(const wchar_t* name) {
 
 HANDLE DuplicateGameHandleFromTray(DWORD gamePid, std::wofstream& out) {
     auto trayPid = FindProcessNamed(L"GenshinFpsTray.exe");
-    if (!trayPid) { Log(out, L"Utilitaire tray introuvable"); return nullptr; }
+    if (!trayPid) { Log(out, L"Tray utility not found"); return nullptr; }
     Handle tray(OpenProcess(PROCESS_DUP_HANDLE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, *trayPid));
-    if (!tray) { Log(out, L"Ouverture tray PID {} refusée: {}", *trayPid, GetLastError()); return nullptr; }
+    if (!tray) { Log(out, L"Opening tray PID {} was denied: {}", *trayPid, GetLastError()); return nullptr; }
 
     struct HandleEntry {
         void* object;
@@ -70,7 +70,7 @@ HANDLE DuplicateGameHandleFromTray(DWORD gamePid, std::wofstream& out) {
         status = query(64, data.data(), size, &needed); // SystemExtendedHandleInformation
         if (status == static_cast<LONG>(0xC0000004)) size = needed ? needed + (1 << 20) : size * 2;
     } while (status == static_cast<LONG>(0xC0000004) && size < 256u * 1024 * 1024);
-    if (status < 0) { Log(out, L"Énumération des handles refusée: 0x{:08X}", static_cast<ULONG>(status)); return nullptr; }
+    if (status < 0) { Log(out, L"Handle enumeration denied: 0x{:08X}", static_cast<ULONG>(status)); return nullptr; }
     const auto* list = reinterpret_cast<const HandleList*>(data.data());
     for (ULONG_PTR i = 0; i < list->count; ++i) {
         const auto& entry = list->entries[i];
@@ -78,12 +78,12 @@ HANDLE DuplicateGameHandleFromTray(DWORD gamePid, std::wofstream& out) {
         HANDLE copy{};
         if (!DuplicateHandle(tray.h, reinterpret_cast<HANDLE>(entry.handleValue), GetCurrentProcess(), &copy, 0, FALSE, DUPLICATE_SAME_ACCESS)) continue;
         if (GetProcessId(copy) == gamePid) {
-            Log(out, L"Handle du jeu dupliqué depuis tray: valeur=0x{:X}, accès=0x{:X}", entry.handleValue, entry.grantedAccess);
+            Log(out, L"Game handle duplicated from tray: value=0x{:X}, access=0x{:X}", entry.handleValue, entry.grantedAccess);
             return copy;
         }
         CloseHandle(copy);
     }
-    Log(out, L"Aucun handle du jeu trouvé dans le tray");
+    Log(out, L"No game handle found in the tray utility");
     return nullptr;
 }
 
@@ -103,13 +103,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int) {
     Log(out, L"Genshin FPS diagnostic - PID outil {}", GetCurrentProcessId());
 
     auto pid = FindGame();
-    if (!pid) { Log(out, L"ERREUR: processus Genshin introuvable"); return 1; }
-    Log(out, L"PID jeu: {}", *pid);
+    if (!pid) { Log(out, L"ERROR: Genshin process not found"); return 1; }
+    Log(out, L"Game PID: {}", *pid);
 
     HANDLE inherited = DuplicateGameHandleFromTray(*pid, out);
     Handle process(inherited ? inherited : OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_VM_WRITE | PROCESS_VM_OPERATION | SYNCHRONIZE, FALSE, *pid));
     if (!process) { Log(out, L"ERREUR OpenProcess: {}", GetLastError()); return 2; }
-    if (inherited) Log(out, L"Handle conservé par le tray: OK");
+    if (inherited) Log(out, L"Handle retained by tray: OK");
     else Log(out, L"OpenProcess direct: OK");
 
     wchar_t imagePath[32768]{};
@@ -125,14 +125,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int) {
         moduleSize = module.modBaseSize;
         Log(out, L"Module via Toolhelp: {} base=0x{:X} taille=0x{:X}", module.szModule, base, moduleSize);
     } else {
-        Log(out, L"Toolhelp modules refusé (erreur {}), essai via PEB", GetLastError());
+        Log(out, L"Toolhelp modules denied (error {}), trying the PEB", GetLastError());
         struct ProcessBasicInfo { void* r1; void* peb; void* r2[2]; ULONG_PTR pid; void* r3; } pbi{};
         using QueryFn = LONG (NTAPI*)(HANDLE, ULONG, void*, ULONG, ULONG*);
         const auto query = reinterpret_cast<QueryFn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationProcess"));
         ULONG returned{};
         if (!query || query(process.h, 0, &pbi, sizeof(pbi), &returned) < 0 || !pbi.peb ||
             !Read(process.h, reinterpret_cast<uintptr_t>(pbi.peb) + 0x10, base)) {
-            Log(out, L"Lecture base via PEB bloquée: {}. Essai VirtualQueryEx.", GetLastError());
+            Log(out, L"Reading the image base through the PEB was blocked: {}. Trying VirtualQueryEx.", GetLastError());
             std::unordered_map<uintptr_t, SIZE_T> imageSizes;
             uintptr_t cursor = 0x10000;
             MEMORY_BASIC_INFORMATION mbi{};
@@ -147,7 +147,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int) {
             for (const auto& [candidate, size] : imageSizes) {
                 if (size > largest) { largest = size; base = candidate; }
             }
-            Log(out, L"VirtualQueryEx: {} images; plus grande base=0x{:X} taille-cumulée=0x{:X}", imageSizes.size(), base, largest);
+            Log(out, L"VirtualQueryEx: {} images; largest base=0x{:X}, accumulated size=0x{:X}", imageSizes.size(), base, largest);
             if (!base) return 3;
         }
         Log(out, L"Base via PEB: 0x{:X}", base);
@@ -160,12 +160,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int) {
         const uintptr_t target = base + static_cast<uintptr_t>(requestedRva);
         MEMORY_BASIC_INFORMATION mbi{};
         const SIZE_T queried = VirtualQueryEx(process.h, reinterpret_cast<void*>(target), &mbi, sizeof(mbi));
-        Log(out, L"TEST WPM: cible=0x{:X} RVA=0x{:X} VirtualQueryEx={} état=0x{:X} protection=0x{:X}",
+        Log(out, L"WPM TEST: target=0x{:X} RVA=0x{:X} VirtualQueryEx={} state=0x{:X} protection=0x{:X}",
             target, requestedRva, queried, queried ? mbi.State : 0, queried ? mbi.Protect : 0);
         SIZE_T written{};
         SetLastError(ERROR_SUCCESS);
         const BOOL ok = WriteProcessMemory(process.h, reinterpret_cast<void*>(target), &requestedFps, sizeof(requestedFps), &written);
-        Log(out, L"WriteProcessMemory({} FPS): ok={} écrits={} erreur={}", requestedFps, !!ok, written, GetLastError());
+        Log(out, L"WriteProcessMemory({} FPS): ok={} bytes-written={} error={}", requestedFps, !!ok, written, GetLastError());
         return ok && written == sizeof(requestedFps) ? 0 : 5;
     }
 
@@ -173,7 +173,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int) {
     IMAGE_NT_HEADERS64 nt{};
     if (!Read(process.h, base, dos) || dos.e_magic != IMAGE_DOS_SIGNATURE ||
         !Read(process.h, base + dos.e_lfanew, nt) || nt.Signature != IMAGE_NT_SIGNATURE) {
-        Log(out, L"ERREUR lecture des en-têtes PE: {}", GetLastError()); return 4;
+        Log(out, L"ERROR reading PE headers: {}", GetLastError()); return 4;
     }
     if (!moduleSize) moduleSize = nt.OptionalHeader.SizeOfImage;
     Log(out, L"Taille image: 0x{:X}", moduleSize);
@@ -232,9 +232,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR commandLine, int) {
             Log(out, L"Candidat RVA=0x{:X}: adresse=0x{:X} protection=0x{:X} lecture={} valeur={} valide={}",
                 section.VirtualAddress + off, candidate, protection, valueRead, current, valid);
         }
-        Log(out, L"RÉSUMÉ signature: occurrences={} destinations-E9={} candidats-valides={}", matches, jumpMatches, validCandidates);
+        Log(out, L"SIGNATURE SUMMARY: occurrences={} E9-targets={} valid-candidates={}", matches, jumpMatches, validCandidates);
     }
     if (!foundSection) Log(out, L"ERREUR: section il2cpp absente");
-    Log(out, L"Diagnostic terminé (lecture seule).");
+    Log(out, L"Diagnostics complete (read-only).");
     return 0;
 }

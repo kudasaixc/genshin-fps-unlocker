@@ -37,17 +37,6 @@ Global shortcuts:
 - `Ctrl+Alt+F11`: next FPS preset;
 - `Ctrl+Alt+F12`: toggle the overlay.
 
-## Français
-
-Utilitaire Windows natif et léger permettant de déverrouiller la limite d'images par seconde de Genshin Impact, de gérer les profils depuis la zone de notification et d'afficher un overlay discret.
-
-1. Téléchargez `GenshinFpsTray-2.1.0-x64.exe` depuis la [dernière release](https://github.com/kudasaixc/genshin-fps-unlocker/releases/latest).
-2. Lancez l'utilitaire avant Genshin Impact.
-3. Ouvrez **Réglages**, cliquez sur **Auto**, puis enregistrez votre profil.
-4. Utilisez de préférence **Lancer Genshin** depuis le tray afin d'acquérir le processus suffisamment tôt.
-
-Le sélecteur **Langue / Language** applique immédiatement le français ou l'anglais et conserve le choix.
-
 ## Build from source
 
 Requirements: Windows, Visual Studio 2022 with the C++ desktop workload, and CMake 3.21 or newer.

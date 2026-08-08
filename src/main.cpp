@@ -285,8 +285,8 @@ std::optional<ModuleInfo> MainModule(DWORD pid, HANDLE process) {
             return ModuleInfo{reinterpret_cast<uintptr_t>(entry.modBaseAddr), entry.modBaseSize};
     }
 
-    // Le jeu peut refuser l'instantané Toolhelp de ses modules. Pour un exécutable x64,
-    // l'adresse de l'image principale reste disponible dans le PEB à l'offset 0x10.
+    // The game may reject a Toolhelp module snapshot. For an x64 executable,
+    // the main image address remains available in the PEB at offset 0x10.
     struct ProcessBasicInfo {
         void* reserved1;
         void* pebBaseAddress;
@@ -786,7 +786,7 @@ void Tick() {
             }
             if (g_app.attachRetryTicks <= 0) {
                 Attach(*pid);
-                g_app.attachRetryTicks = 20; // cinq secondes entre les tentatives silencieuses
+                g_app.attachRetryTicks = 20; // five seconds between silent retries
             } else {
                 --g_app.attachRetryTicks;
             }
