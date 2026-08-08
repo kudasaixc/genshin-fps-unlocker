@@ -1,0 +1,18 @@
+/build/
+/build-*/
+/dist/
+/.vs/
+/.vscode/
+/CMakeUserPresets.json
+*.suo
+*.user
+*.VC.db
+*.opendb
+*.log
+
+# Local design and UI previews
+/resources/branding/app-icon-source*.png
+/resources/branding/app-icon-final*.png
+/resources/branding/app-icon.png
+/resources/branding/app-icon-v2.png
+/scripts/capture-settings-preview.ps1
