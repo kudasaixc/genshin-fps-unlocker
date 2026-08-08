@@ -37,6 +37,31 @@ Global shortcuts:
 - `Ctrl+Alt+F11`: next FPS preset;
 - `Ctrl+Alt+F12`: toggle the overlay.
 
+## Game updates and dynamic address discovery
+
+The utility does **not** depend on a fixed module offset. It discovers the FPS variable again on every game launch, so address-space layout randomization (ASLR) and ordinary address shifts do not require a new release.
+
+The current scanner:
+
+1. locates the main executable image dynamically;
+2. parses its PE headers and finds the `il2cpp` section;
+3. searches that section for the instruction signature associated with the original 60 FPS limit;
+4. follows relative calls and jumps to resolve the referenced variable;
+5. accepts a candidate only when the target page is writable and its current value is plausible (`10–1000`);
+6. performs no memory write when discovery or validation fails.
+
+This approach is more resilient than a hard-coded offset and should survive game updates that only move code or data. It is not a universal semantic scanner, however. A major IL2CPP recompilation, a changed instruction sequence, or a redesign of the frame limiter can invalidate the signature and require an unlocker update.
+
+The utility does not currently download offsets or signatures from the internet. Planned resilience improvements include:
+
+- multiple versioned signatures and fallback strategies;
+- disassembly and control-flow validation instead of relying on one byte sequence;
+- uniqueness and reference checks before accepting a candidate;
+- an optional cryptographically signed signature database containing data only, never executable code;
+- privacy-safe compatibility reports containing the game version and failure reason, but no account information.
+
+In short: **address discovery is automatic; repairing an unknown signature change is not yet automatic**.
+
 ## Build from source
 
 Requirements: Windows, Visual Studio 2022 with the C++ desktop workload, and CMake 3.21 or newer.
@@ -58,8 +83,8 @@ Tagged releases are built on GitHub Actions and include a SHA-256 checksum.
 
 This utility modifies the game process using `WriteProcessMemory`. Doing so may violate the publisher's terms of service, and no protection against account sanctions or game-update incompatibilities is guaranteed. Use it at your own risk.
 
-The utility does not inject a DLL, download code, collect telemetry, or write memory when its signature and memory-page checks fail. The setting named “VSync” adjusts the FPS limit to the display refresh rate; it does not change the engine's presentation interval.
+The utility does not inject a DLL, download code, collect telemetry, or write memory when its signature and memory-page checks fail. The setting named "VSync" adjusts the FPS limit to the display refresh rate; it does not change the engine's presentation interval.
 
 ## License
 
-[MIT](LICENSE) © 2026 kudasai
+[MIT](LICENSE) - Copyright 2026 kudasai
